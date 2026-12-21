@@ -2,7 +2,37 @@ const express = require('express');
 const Unblocker = require('unblocker');
 
 const app = express();
-const unblocker = new Unblocker({ prefix: '/proxy/' });
+
+// 警告バナーを非表示にするCSSをHTMLに自動挿入する処理
+function hideWarningBanner(data) {
+  if (data.contentType && data.contentType.includes('text/html')) {
+    const customCss = `
+      <style>
+        /* ニコニコ動画などのドメイン警告ヘッダーを非表示にする */
+        div[class*="DomainAlert"],
+        div[class*="domain-alert"],
+        #domain-warning,
+        body > div:first-child:has(a[href*="nicovideo.jp"]) {
+          display: none !important;
+        }
+      </style>
+    `;
+    data.stream = data.stream.pipe(require('stream').Transform({
+      transform(chunk, encoding, callback) {
+        let html = chunk.toString();
+        if (html.includes('</head>')) {
+          html = html.replace('</head>', customCss + '</head>');
+        }
+        callback(null, html);
+      }
+    }));
+  }
+}
+
+const unblocker = new Unblocker({
+  prefix: '/proxy/',
+  responseMiddleware: [hideWarningBanner]
+});
 
 app.use(unblocker);
 
